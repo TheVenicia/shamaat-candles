@@ -1,0 +1,22 @@
+rules_version = '2';
+// Production rules for the Firebase backend (not used by the demo mode).
+// Admins are users with the custom claim { admin: true } set via the Admin SDK.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+
+    match /products/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /settings/{id}   { allow read: if true; allow write: if isAdmin(); }
+
+    // Customers may create an order but never read, edit or delete orders.
+    // Prices/stock must be re-validated server-side (Cloud Function) before confirming.
+    match /orders/{id} {
+      allow create: if request.resource.data.keys().hasAll(['customer','items','total','createdAt'])
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.items.size() > 0
+                    && request.resource.data.items.size() <= 50;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}
